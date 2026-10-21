@@ -1,8 +1,16 @@
+import json
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from typing import Optional
 
 from graph.runner import run_turn, get_thread_state
-from workflows.client import start_approval_workflow, submit_decisions, get_workflow_result, get_workflow_status
+from workflows.client import (
+    start_approval_workflow,
+    submit_decisions,
+    get_workflow_result,
+    get_workflow_status,
+)
+from data.generators.db_helpers import get_connection
 
 app = FastAPI(title="AI E-commerce Operations Brain")
 
@@ -13,6 +21,11 @@ class AskRequest(BaseModel):
     target_date: str
 
 
+class CreateSessionRequest(BaseModel):
+    session_id: str
+    title: Optional[str] = "New Conversation"
+
+
 class StartWorkflowRequest(BaseModel):
     incident_id: str
     proposed_actions: list[dict]
@@ -20,7 +33,7 @@ class StartWorkflowRequest(BaseModel):
 
 
 class DecideRequest(BaseModel):
-    decisions: dict[str, bool]  # JSON object keys arrive as strings; cast to int internally
+    decisions: dict[str, bool]
 
 
 @app.get("/health")
@@ -28,13 +41,135 @@ def health():
     return {"status": "ok"}
 
 
+# --- CHAT SESSION MANAGEMENT ---
+
+@app.get("/sessions")
+def list_sessions():
+    """List all previous conversation sessions for the sidebar."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT session_id, title, created_at, updated_at 
+        FROM chat_sessions 
+        ORDER BY updated_at DESC;
+    """)
+    rows = cur.fetchall()
+    conn.close()
+    return [{"session_id": r[0], "title": r[1], "created_at": str(r[2]), "updated_at": str(r[3])} for r in rows]
+
+
+@app.post("/sessions")
+def create_session(req: CreateSessionRequest):
+    """Create a new chat session."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        INSERT INTO chat_sessions (session_id, title, created_at, updated_at)
+        VALUES (%s, %s, now(), now())
+        ON CONFLICT (session_id) DO UPDATE SET title = EXCLUDED.title;
+    """, (req.session_id, req.title))
+    conn.commit()
+    conn.close()
+    return {"status": "created", "session_id": req.session_id}
+
+
+@app.get("/sessions/{session_id}/messages")
+def get_session_messages(session_id: str):
+    """Load message history for a specific conversation thread."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT role, content, raw_data, created_at 
+        FROM chat_messages 
+        WHERE session_id = %s 
+        ORDER BY message_id ASC;
+    """, (session_id,))
+    rows = cur.fetchall()
+    conn.close()
+    return [
+        {"role": r[0], "content": r[1], "raw_data": r[2], "created_at": str(r[3])}
+        for r in rows
+    ]
+
+
+@app.delete("/sessions/{session_id}")
+def delete_session(session_id: str):
+    """Delete a conversation thread."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM chat_sessions WHERE session_id = %s", (session_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "deleted"}
+
+
+# --- ASK ENDPOINT WITH PERSISTENCE & ERROR RECOVERY ---
+
 @app.post("/ask")
 def ask(req: AskRequest):
+    conn = get_connection()
+    cur = conn.cursor()
+
+    # 1. Update session title to the user's question preview (first 40 characters)
+    question_title = (req.question[:38] + "...") if len(req.question) > 38 else req.question
+    
+    cur.execute("SELECT title FROM chat_sessions WHERE session_id = %s", (req.thread_id,))
+    existing = cur.fetchone()
+    if not existing:
+        cur.execute(
+            "INSERT INTO chat_sessions (session_id, title, created_at, updated_at) VALUES (%s, %s, now(), now())",
+            (req.thread_id, question_title)
+        )
+    elif existing[0] in ("New Conversation", "New Chat", "Draft"):
+        cur.execute(
+            "UPDATE chat_sessions SET title = %s, updated_at = now() WHERE session_id = %s",
+            (question_title, req.thread_id)
+        )
+    else:
+        cur.execute("UPDATE chat_sessions SET updated_at = now() WHERE session_id = %s", (req.thread_id,))
+
+    # 2. Record User Message
+    cur.execute(
+        "INSERT INTO chat_messages (session_id, role, content) VALUES (%s, 'user', %s)",
+        (req.thread_id, req.question)
+    )
+    conn.commit()
+
+    # 3. Run Multi-Agent Graph Turn with Error Persistence
     try:
-        return run_turn(req.thread_id, req.question, req.target_date)
+        response = run_turn(req.thread_id, req.question, req.target_date)
+
+        summary_md = (
+            f"**Intent:** {response['intent']}  \n"
+            f"**Root cause:** {response['root_cause_category']} (confidence: {response['confidence']:.2f})  \n\n"
+            f"{response['root_cause_summary']}"
+        )
+        if response.get("contributing_factors"):
+            summary_md += "\n\n**Contributing factors:**\n" + "\n".join(f"- {f}" for f in response["contributing_factors"])
+        if response.get("historical_context"):
+            summary_md += f"\n\n**Historical context:** {response['historical_context'].get('summary', '')}"
+
+        cur.execute(
+            "INSERT INTO chat_messages (session_id, role, content, raw_data) VALUES (%s, 'assistant', %s, %s)",
+            (req.thread_id, summary_md, json.dumps(response))
+        )
+        conn.commit()
+        conn.close()
+        return response
+
     except Exception as e:
+        # Save error message to DB so history retains the error state
+        error_msg = f"⚠️ **Error during investigation:** {str(e)}"
+        cur.execute(
+            "INSERT INTO chat_messages (session_id, role, content, raw_data) VALUES (%s, 'assistant', %s, %s)",
+            (req.thread_id, error_msg, json.dumps({"error": str(e)}))
+        )
+        conn.commit()
+        conn.close()
         raise HTTPException(status_code=500, detail=str(e))
 
+
+# --- WORKFLOW ENDPOINTS ---
 
 @app.get("/history/{thread_id}")
 def history(thread_id: str):
@@ -43,15 +178,21 @@ def history(thread_id: str):
 
 @app.post("/workflows/start")
 async def workflows_start(req: StartWorkflowRequest):
-    workflow_id = await start_approval_workflow(req.incident_id, req.proposed_actions, req.synthesis)
-    return {"workflow_id": workflow_id}
+    try:
+        workflow_id = await start_approval_workflow(req.incident_id, req.proposed_actions, req.synthesis)
+        return {"workflow_id": workflow_id}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/workflows/{workflow_id}/decide")
 async def workflows_decide(workflow_id: str, req: DecideRequest):
-    decisions_int = {int(k): v for k, v in req.decisions.items()}
-    await submit_decisions(workflow_id, decisions_int)
-    return {"status": "submitted"}
+    try:
+        decisions_int = {int(k): v for k, v in req.decisions.items()}
+        await submit_decisions(workflow_id, decisions_int)
+        return {"status": "submitted"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/workflows/{workflow_id}/status")
@@ -70,20 +211,5 @@ def admin_reset():
     try:
         reset_main()
         return {"status": "reset_complete"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-from observability.langfuse_client import flush
-
-@app.on_event("shutdown")
-def shutdown_event():
-    flush()
-
-@app.post("/ask")
-def ask(req: AskRequest):
-    try:
-        response = run_turn(req.thread_id, req.question, req.target_date)
-        flush()  # immediate visibility in Langfuse UI during live demos
-        return response
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
