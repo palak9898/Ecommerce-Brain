@@ -1,3 +1,4 @@
+
 # ecommerce agentic ai project 
 
 
@@ -91,3 +92,73 @@ For open source projects, say how it is licensed.
 
 ## Project status
 If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+
+
+
+# AI E-commerce Operations Brain
+
+An AI system that operates an online store like a small ops team: it diagnoses business
+issues across domains, proposes corrective actions (gated behind human approval), and
+learns from past incidents over time.
+
+Built to demonstrate: multi-agent orchestration, intent routing, reliable tool use with
+enforced access control, reflection/self-checking, human-in-the-loop execution, short- and
+long-term memory, structured outputs, automated evaluation, and full observability.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Frontend
+        CLI[CLI]
+        ST[Streamlit UI]
+    end
+    CLI --> API
+    ST --> API
+
+    subgraph API[FastAPI Backend]
+        ASK["/ask"]
+        WF["/workflows/*"]
+        ADMIN["/admin/reset"]
+    end
+
+    ASK --> SUP
+
+    subgraph GRAPH["LangGraph Orchestration (one trace per turn)"]
+        SUP[Supervisor]
+        SUP --> SALES[Sales Agent]
+        SUP --> INV[Inventory Agent]
+        SUP --> MKT[Marketing Agent]
+        SUP --> SUPPORT[Support Agent]
+        SUP --> MEM[Memory Agent]
+        SALES --> SYN[Synthesizer]
+        INV --> SYN
+        MKT --> SYN
+        SUPPORT --> SYN
+        MEM --> SYN
+        SYN --> REF[Reflection]
+        REF -->|gaps found, 1 retry max| SUP
+        REF --> FINAL[Final Structured Response]
+    end
+
+    SALES & INV & MKT & SUPPORT -->|read-only tools, access-controlled| PG[(Postgres)]
+    MEM -->|hybrid vector + filter retrieval| QD[(Qdrant)]
+
+    FINAL -->|proposed_actions| WF
+    WF --> TEMPORAL[Temporal Workflow]
+    TEMPORAL -->|per-action approve/reject signal| HUMAN[Human Approver]
+    TEMPORAL --> ACT[Action Tools — ACTION_EXECUTOR identity only]
+    ACT -->|real mutation| PG
+    ACT --> FEEDBACK[Feedback Loop]
+    FEEDBACK --> QD
+
+    ADMIN --> RESET[reset_demo.py]
+    RESET --> PG
+    RESET --> QD
+
+    GRAPH -.trace.-> LANGFUSE[Langfuse]
+    TEMPORAL -.trace.-> LANGFUSE
+    EVAL[DeepEval Suite] -.tests.-> GRAPH
+

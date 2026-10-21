@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+venv/
+*.db
+temporal.db
+data/fixtures/*.generated.json
+.pytest_cache/
+.DS_Store
+qdrant_storage/
+pg_data/
