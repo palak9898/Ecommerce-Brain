@@ -11,14 +11,23 @@ from workflows.client import (
     get_workflow_status,
 )
 from data.generators.db_helpers import get_connection
-
+from pydantic import BaseModel, Field, field_validator
 app = FastAPI(title="AI E-commerce Operations Brain")
 
-
 class AskRequest(BaseModel):
-    thread_id: str
-    question: str
+    thread_id: str = Field(..., min_length=1)
+    question: str = Field(..., min_length=1)
     target_date: str
+
+    @field_validator("question")
+    @classmethod
+    def validate_non_empty_question(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Question cannot be empty or contain only whitespace.")
+        if len(cleaned) < 2:
+            raise ValueError("Question is too short to process.")
+        return cleaned
 
 
 class CreateSessionRequest(BaseModel):

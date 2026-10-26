@@ -11,6 +11,8 @@ from observability.langfuse_client import langfuse, observe, get_callback_handle
 class NoArgs(BaseModel):
     pass
 
+class ActivePromotionsArgs(BaseModel):
+    target_date: str = None
 
 class CampaignMetricsArgs(BaseModel):
     campaign_name: str
@@ -40,11 +42,18 @@ MARKETING_TOOLS = [
     StructuredTool.from_function(marketing_tools.get_products_with_active_campaigns,
         name="get_products_with_active_campaigns",
         description="SKUs currently targeted by an active campaign (for cross-domain correlation).", args_schema=NoArgs),
+        # --- NEW PROMOTIONS TOOL ---
+    StructuredTool.from_function(
+        marketing_tools.get_active_promotions,
+        name="get_active_promotions",
+        description="Retrieve all currently active promotions, discounts, and discounted SKUs.",
+        args_schema=ActivePromotionsArgs,
+    ),
 ]
 
 SYSTEM_PROMPT = """You are the Marketing Agent in an e-commerce operations system.
-Investigate campaign performance, paused/missed promotions, and channel issues using ONLY your tools.
-Always check if any campaign is paused or underperforming vs its own trailing baseline.
+Investigate campaign performance, active discounts/promotions, paused/missed promotions, and channel issues using ONLY your tools.
+When asked about discounts or promotions, ALWAYS check active promotions using get_active_promotions.
 Stop calling tools once you have enough evidence."""
 
 

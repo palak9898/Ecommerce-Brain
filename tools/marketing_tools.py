@@ -1,7 +1,7 @@
 from tools.access_control import restrict_to
 from tools.identities import Agents
 from data.generators.db_helpers import get_connection
-
+from datetime import datetime
 
 @restrict_to(Agents.MARKETING)
 def get_campaign_status() -> list[dict]:
@@ -92,3 +92,38 @@ def get_products_with_active_campaigns() -> list[str]:
     rows = cur.fetchall()
     conn.close()
     return [r[0] for r in rows]
+# Add to tools/marketing_tools.py
+
+@restrict_to(Agents.MARKETING)
+def get_active_promotions(target_date: str = None) -> list[dict]:
+    """Retrieve all active promotions, discounts, and discounted products from the promotions table."""
+    conn = get_connection()
+    cur = conn.cursor()
+    query = """
+        SELECT pr.promotion_id, pr.discount_pct, pr.start_date, pr.end_date,
+               p.sku, p.name, p.price,
+               ROUND(p.price * (1 - pr.discount_pct / 100.0), 2) AS discounted_price
+        FROM promotions pr
+        CROSS JOIN LATERAL unnest(pr.product_ids) AS pid
+        JOIN products p ON p.product_id = pid
+        WHERE (%s::date BETWEEN pr.start_date AND COALESCE(pr.end_date, CURRENT_DATE + INTERVAL '30 days'))
+           OR pr.end_date >= CURRENT_DATE
+        ORDER BY pr.promotion_id DESC;
+    """
+    check_date = target_date if target_date else datetime.now().date().isoformat()
+    cur.execute(query, (check_date,))
+    rows = cur.fetchall()
+    conn.close()
+    return [
+        {
+            "promotion_id": r[0],
+            "discount_pct": float(r[1]),
+            "start_date": str(r[2]),
+            "end_date": str(r[3]),
+            "sku": r[4],
+            "product_name": r[5],
+            "original_price": float(r[6]),
+            "discounted_price": float(r[7]),
+        }
+        for r in rows
+    ]

@@ -57,3 +57,14 @@ def get_dominant_complaint_category(target_date: str) -> dict:
     row = cur.fetchone()
     conn.close()
     return {"date": target_date, "dominant_category": row[0] if row else None, "count": row[1] if row else 0}
+
+@restrict_to(Agents.SUPPORT)
+def get_support_tickets(status: str = "open") -> list[dict]:
+    """Get all support tickets filtered by status (open/closed)."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT ticket_id, subject, description, status, created_at FROM support_tickets WHERE status = %s", (status,)) # status, is one element tuple 
+    # For database parameter passing, the driver expects a sequence of parameters.
+    rows = cur.fetchall()
+    conn.close()
+    return [{"ticket_id": r[0], "subject": r[1], "description": r[2], "status": r[3], "created_at": str(r[4])} for r in rows]

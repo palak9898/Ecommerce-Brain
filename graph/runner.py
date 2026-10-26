@@ -18,6 +18,8 @@ def run_turn(thread_id: str, user_question: str, target_date: str) -> dict:
         "user_question": user_question,
         "target_date": target_date,
         "retry_count": 0,
+        "direct_response": None,
+        "proposed_actions": [],
     }
     result = _graph.invoke(turn_input, config=config)
     final_response = result["final_response"]

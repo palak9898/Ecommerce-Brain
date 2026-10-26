@@ -1,4 +1,4 @@
-import hashlib
+import hashlib   # convert incident id to integer id 
 from qdrant_client.http import models as qmodels
 
 from tools.access_control import restrict_to
@@ -9,7 +9,7 @@ from memory.qdrant_client import get_client, COLLECTION_NAME
 
 def incident_id_to_point_id(incident_id: str) -> int:
     return int(hashlib.sha1(incident_id.encode()).hexdigest(), 16) % (10 ** 12)
-
+# create sha1 hash and convert hash to hexadecimal string and then to integer 
 
 @restrict_to(Agents.MEMORY)
 def retrieve_similar_incidents(
@@ -43,7 +43,7 @@ def retrieve_similar_incidents(
 
     try:
         # Use query_points (modern Qdrant) or search fallback
-        if hasattr(client, "query_points"):
+        if hasattr(client, "query_points"):   # does qdrant client support query_points
             results = client.query_points(
                 collection_name=COLLECTION_NAME,
                 query=query_vector,
@@ -67,10 +67,10 @@ def retrieve_similar_incidents(
 
     out = []
     for r in results:
-        payload = getattr(r, "payload", {}) or {}
+        payload = getattr(r, "payload", {}) or {}  # get payload attribute if doesnt exits use {}
         out.append(
             {
-                "incident_id": payload.get("incident_id", "UNKNOWN"),
+                "incident_id": payload.get("incident_id", "UNKNOWN"),  # payload contains incident info
                 "title": payload.get("title", ""),
                 "root_cause_category": payload.get("root_cause_category", ""),
                 "start_date": payload.get("start_date", ""),

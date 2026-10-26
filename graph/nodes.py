@@ -39,10 +39,18 @@ def supervisor_node(state: OpsState) -> dict:
         except Exception:
             pass
 
-    return {"intent": decision.intent, "agents_to_run": decision.agents_to_run}
+    return {
+        "intent": decision.intent,
+        "agents_to_run": decision.agents_to_run,
+        "direct_response": decision.direct_response,
+    }
 
 
 def route_to_agents(state: OpsState):
+    # Guardrail bypass: skip all domain agents for greetings, general inquiries, and out-of-scope requests
+    if state.get("intent") in ("general_inquiry", "out_of_scope"):
+        return ["final_response_node"]
+
     mapping = {
         "sales": "sales_node",
         "inventory": "inventory_node",
@@ -184,6 +192,32 @@ def retry_dispatch_node(state: OpsState) -> dict:
 
 @observe(name="final_response_node")
 def final_response_node(state: OpsState) -> dict:
+    intent = state.get("intent", "diagnostic")
+
+    # Handle greetings / general inquiries / out of scope directly
+    if intent in ("general_inquiry", "out_of_scope") or state.get("direct_response"):
+        response_text = state.get("direct_response") or (
+            "Hello! I am your AI E-commerce Operations Manager. "
+            "I can help you diagnose sales drops, monitor stock levels, analyze marketing campaigns, "
+            "track customer support issues, recall past incident playbooks, or execute corrective actions with human approval. "
+            "How can I assist you today?"
+        )
+        final = FinalResponse(
+            question=state["user_question"],
+            date=state["target_date"],
+            intent=intent,
+            root_cause_summary=response_text,
+            root_cause_category="none",
+            contributing_factors=[],
+            confidence=1.0,
+            proposed_actions=[],
+            requires_approval=False,
+            historical_context=None,
+            reflection_notes=None,
+            agents_invoked=[],
+        )
+        return {"final_response": final.model_dump()}
+
     synthesis = state.get("synthesis") or {}
     findings_map = {
         "sales": "sales_findings",
@@ -197,7 +231,7 @@ def final_response_node(state: OpsState) -> dict:
     final = FinalResponse(
         question=state["user_question"],
         date=state["target_date"],
-        intent=state.get("intent", "diagnostic"),
+        intent=intent,
         root_cause_summary=synthesis.get("root_cause_summary", ""),
         root_cause_category=synthesis.get("root_cause_category", "unknown"),
         contributing_factors=synthesis.get("contributing_factors", []),

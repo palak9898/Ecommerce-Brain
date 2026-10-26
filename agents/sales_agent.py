@@ -13,6 +13,8 @@ class DateRangeArgs(BaseModel):
     start_date: str
     end_date: str
 
+class RecentActionsArgs(BaseModel):
+    limit: int = 5
 
 class ComparePeriodsArgs(BaseModel):
     period_a_start: str
@@ -66,12 +68,18 @@ SALES_TOOLS = [
         description="Check whether a date's revenue is statistically anomalous vs trailing baseline.",
         args_schema=AnomalyArgs,
     ),
+    StructuredTool.from_function(
+        sales_tools.get_recent_executed_actions,
+        name="get_recent_executed_actions",
+        description="Retrieve recently approved operational actions (restocks, campaign changes, discounts, tickets) executed by operations.",
+        args_schema=RecentActionsArgs,
+    ),
 ]
 
 SYSTEM_PROMPT = """You are the Sales Agent in an e-commerce operations system.
 Investigate revenue, order volume, AOV, regional, and anomaly questions using ONLY your tools.
-Always determine whether a drop is due to fewer orders or lower order value, and whether it is
-statistically anomalous vs trailing baseline. Stop calling tools once you have enough evidence."""
+When asked about what actions were recently taken or executed by operations, use get_recent_executed_actions.
+Stop calling tools once you have enough evidence."""
 
 
 @observe(name="sales_agent")

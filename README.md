@@ -139,7 +139,7 @@ flowchart TD
         SUPPORT --> SYN
         MEM --> SYN
         SYN --> REF[Reflection]
-        REF -->|gaps found, 1 retry max| SUP
+        REF -->|gaps found, 1 retry max| SUP 
         REF --> FINAL[Final Structured Response]
     end
 

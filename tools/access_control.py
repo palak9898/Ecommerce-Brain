@@ -2,12 +2,13 @@ import contextvars
 from functools import wraps
 
 current_agent = contextvars.ContextVar("current_agent", default=None)
-
+# store what belongs to current execution context 
+# current_agent = None can also be used but it becomes dangerous when multiple workflows execute concurrently 
 
 class ToolAccessError(PermissionError):
     pass
 
-
+# to identify the caller 
 class agent_context:
     """Context manager an agent node uses to declare its identity before calling tools."""
     def __init__(self, agent_name: str):
@@ -21,7 +22,7 @@ class agent_context:
     def __exit__(self, *exc):
         current_agent.reset(self.token)
 
-
+# checks for entry
 def restrict_to(*allowed_agents):
     """Decorator enforcing only listed agent identities can execute this tool."""
     def decorator(func):

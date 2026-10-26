@@ -8,7 +8,7 @@ load_dotenv()
 API_KEY = os.getenv("API_KEY")
 AZURE_ENDPOINT = os.getenv("AZURE_ENDPOINT", "https://ai-proxy.lab.epam.com")
 AZURE_API_VERSION = os.getenv("AZURE_API_VERSION", "2024-02-01")
-REQUEST_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "120.0"))  # 120 seconds default
+REQUEST_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "600.0"))  # 120 seconds default
 MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "3"))
 
 class LLMRole:

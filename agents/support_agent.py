@@ -10,6 +10,8 @@ from agents.base import run_tool_calling_loop
 from agents.schemas import SupportFindings
 from observability.langfuse_client import langfuse
 
+class SupportTicketsArgs(BaseModel):
+    status: str = "open"
 
 class ComplaintsArgs(BaseModel):
     target_date: str
@@ -34,11 +36,15 @@ SUPPORT_TOOLS = [
         description="Refund count and refund rate for a date.", args_schema=SingleDateArgs),
     StructuredTool.from_function(support_tools.get_dominant_complaint_category, name="get_dominant_complaint_category",
         description="Most frequent complaint category for a date.", args_schema=SingleDateArgs),
+    StructuredTool.from_function(support_tools.get_support_tickets,name="get_support_tickets",
+        description="Retrieve escalated support and operations tickets by status (e.g., 'open', 'closed').",args_schema=SupportTicketsArgs,
+    ),
 ]
 
+# 3. Update the System Prompt so the agent knows when to use it
 SYSTEM_PROMPT = """You are the Support Agent in an e-commerce operations system.
-Investigate customer complaints, refund/return rates, and friction points using ONLY your tools.
-Always check whether refund rate or complaint volume is unusual vs typical days.
+Investigate customer complaints, refund/return rates, customer friction points, and support tickets using ONLY your tools.
+When asked about open tickets, escalations, or past reported issues, use get_support_tickets.
 Stop calling tools once you have enough evidence."""
 
 

@@ -4,7 +4,7 @@ from tools.identities import Agents
 from tools import action_tools
 from observability.langfuse_client import langfuse, observe
 
-
+# temporal activity for work with side effect - modifying sql , calling api 
 @activity.defn
 @observe(name="execute_action_activity")
 def execute_action_activity(action: dict) -> dict:

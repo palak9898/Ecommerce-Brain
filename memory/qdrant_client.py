@@ -1,13 +1,14 @@
+# In memory/qdrant_client.py
 import os
 from dotenv import load_dotenv
-from qdrant_client import QdrantClient
+from qdrant_client import QdrantClient # python client to communicate with qdrant server 
 from qdrant_client.http import models as qmodels
 
 load_dotenv()
 
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "incidents_memory")
-VECTOR_SIZE = 384  # all-MiniLM-L6-v2 output dim
+VECTOR_SIZE = int(os.getenv("VECTOR_SIZE", "1536"))  # 1536 for text-embedding-3-small
 
 _client = None
 
@@ -15,7 +16,7 @@ _client = None
 def get_client():
     global _client
     if _client is None:
-        _client = QdrantClient(url=QDRANT_URL)
+        _client = QdrantClient(url=QDRANT_URL)  # lazy initialization and reuse 
     return _client
 
 

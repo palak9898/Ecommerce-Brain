@@ -1,16 +1,37 @@
+# In graph/schemas.py
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
-RootCauseCategory = Literal["inventory", "marketing", "support", "mixed", "unknown"]
+RootCauseCategory = Literal["inventory", "marketing", "support", "mixed", "unknown", "none"]
 
 
 class RoutingDecision(BaseModel):
-    intent: Literal["diagnostic", "action", "memory", "report"] = Field(
-        ..., description="one of: diagnostic, action, memory, report"
+    
+    intent: Literal[
+        "diagnostic",
+        "action",
+        "memory",
+        "report",
+        "general_inquiry",
+        "out_of_scope",
+    ] = Field(
+        ...,
+        description=(
+            "diagnostic: business investigation; "
+            "action: request to fix/execute; "
+            "memory: recall past incidents; "
+            "report: summary/health report; "
+            "general_inquiry: questions about the AI itself, capabilities, or greetings; "
+            "out_of_scope: non-ecommerce, destructive, or unauthorized requests."
+        ),
     )
     agents_to_run: list[str] = Field(
         default_factory=list,
-        description="subset of: sales, inventory, marketing, support, memory",
+        description="subset of: sales, inventory, marketing, support, memory. MUST be empty for general_inquiry and out_of_scope.",
+    )
+    direct_response: Optional[str] = Field(
+        None,
+        description="Immediate response to the user for general_inquiry or out_of_scope requests.",
     )
     reasoning: str
 
@@ -19,14 +40,14 @@ class SynthesisResult(BaseModel):
     root_cause_summary: str = Field(..., description="Clear explanation of what happened")
     root_cause_category: RootCauseCategory = Field(
         ...,
-        description="Must be strictly one of: 'inventory', 'marketing', 'support', 'mixed', or 'unknown'",
+        description="Must be strictly one of: 'inventory', 'marketing', 'support', 'mixed', 'unknown', or 'none'",
     )
     contributing_factors: list[str] = Field(default_factory=list)
     confidence: float = Field(..., ge=0, le=1)
 
 
 class ProposedAction(BaseModel):
-    action_type: str  # restock | pause_campaign | resume_campaign | create_discount | create_ticket
+    action_type: str
     params: dict
     rationale: str
     priority: int = 1

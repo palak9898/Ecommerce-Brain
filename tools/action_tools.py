@@ -26,9 +26,10 @@ def restock(sku: str = None, qty: int = 100, product_name: str = None, incident_
     today = datetime.now().date()
     
     # Flexible match by SKU or Product Name
+    # inner query evaluated for each product 
     cur.execute(
         """SELECT p.product_id, p.sku, p.name, s.stock_qty FROM products p
-           LEFT JOIN LATERAL (
+           LEFT JOIN LATERAL ( 
                SELECT stock_qty FROM inventory_snapshots 
                WHERE product_id = p.product_id ORDER BY date DESC LIMIT 1
            ) s ON true

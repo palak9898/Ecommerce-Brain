@@ -44,7 +44,7 @@ class ActionApprovalWorkflow:
                 result = await workflow.execute_activity(
                     execute_action_activity,
                     action_with_incident,
-                    start_to_close_timeout=timedelta(seconds=15),
+                    start_to_close_timeout=timedelta(minutes=5),
                     retry_policy=activity_retry_policy,
                 )
                 executed.append(result)
@@ -56,7 +56,7 @@ class ActionApprovalWorkflow:
             feedback = await workflow.execute_activity(
                 record_feedback_activity,
                 args=[incident_id, synthesis, executed, len(proposed_actions)],
-                start_to_close_timeout=timedelta(seconds=15),
+                start_to_close_timeout=timedelta(minutes=5),
                 retry_policy=activity_retry_policy,
             )
 

@@ -9,9 +9,13 @@ from graph.nodes import (
 )
 
 AGENT_PATH_MAP = {
-    "sales_node": "sales_node", "inventory_node": "inventory_node",
-    "marketing_node": "marketing_node", "support_node": "support_node",
-    "memory_node": "memory_node", "synthesizer_node": "synthesizer_node",
+    "sales_node": "sales_node",
+    "inventory_node": "inventory_node",
+    "marketing_node": "marketing_node",
+    "support_node": "support_node",
+    "memory_node": "memory_node",
+    "synthesizer_node": "synthesizer_node",
+    "final_response_node": "final_response_node",  # Guardrail direct path
 }
 
 

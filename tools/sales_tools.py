@@ -3,7 +3,7 @@ from tools.identities import Agents
 from data.generators.db_helpers import get_connection
 
 
-def _pct_change(old, new):
+def _pct_change(old, new): # for percentage change between two values 
     if old == 0:
         return None
     return round(((new - old) / old) * 100, 2)
@@ -26,7 +26,8 @@ def get_daily_metrics(start_date: str, end_date: str) -> list[dict]:
 
 
 @restrict_to(Agents.SALES)
-def compare_periods(period_a_start, period_a_end, period_b_start, period_b_end) -> dict:
+def compare_periods(period_a_start, period_a_end, period_b_start, period_b_end) -> dict: 
+    # comparison of this month with last month 
     def agg(start, end):
         conn = get_connection()
         cur = conn.cursor()
@@ -35,6 +36,7 @@ def compare_periods(period_a_start, period_a_end, period_b_start, period_b_end) 
                FROM orders WHERE order_date BETWEEN %s AND %s AND status != 'cancelled'""",
             (start, end),
         )
+        # coalesce means tells if sum(total amount) is null use 0
         row = cur.fetchone()
         conn.close()
         return {"order_count": row[0], "revenue": float(row[1]), "aov": float(row[2] or 0)}
@@ -50,6 +52,7 @@ def compare_periods(period_a_start, period_a_end, period_b_start, period_b_end) 
 
 @restrict_to(Agents.SALES)
 def get_top_products(target_date: str, limit: int = 5) -> list[dict]:
+    # products with most revenue 
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
@@ -82,6 +85,7 @@ def get_region_breakdown(target_date: str) -> list[dict]:
 
 @restrict_to(Agents.SALES)
 def detect_anomaly(target_date: str, lookback_days: int = 14) -> dict:
+    # Determine whether today's revenue is unusually high or low compared with recent history.
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
@@ -108,3 +112,12 @@ def detect_anomaly(target_date: str, lookback_days: int = 14) -> dict:
     z = (today_revenue - mean) / std
     return {"date": target_date, "today_revenue": today_revenue, "baseline_mean": round(mean, 2),
             "z_score": round(z, 2), "is_anomaly": abs(z) > 1.5}
+
+def get_recent_executed_actions(limit: int = 5) -> list[dict]:
+    """Get recent operational actions approved and executed."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT action_id, action_type, params, executed_at FROM actions_log ORDER BY executed_at DESC LIMIT %s", (limit,))
+    rows = cur.fetchall()
+    conn.close()
+    return [{"action_id": r[0], "action": r[1], "params": r[2], "executed_at": str(r[3])} for r in rows]
