@@ -11,7 +11,6 @@ from graph.prompts import (
 )
 from observability.langfuse_client import get_callback_handler, langfuse, observe
 
-
 @observe(name="supervisor_node")
 def supervisor_node(state: OpsState) -> dict:
     llm = get_llm(LLMRole.SUPERVISOR).with_structured_output(

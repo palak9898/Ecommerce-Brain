@@ -6,6 +6,7 @@ from temporalio.worker import Worker
 
 from workflows.approval_workflow import ActionApprovalWorkflow
 from workflows.activities import execute_action_activity, record_feedback_activity
+from observability.logging_config import logger
 
 TEMPORAL_ADDRESS = os.getenv("TEMPORAL_ADDRESS", "localhost:7233")
 TASK_QUEUE = os.getenv("TEMPORAL_TASK_QUEUE", "ops-brain-hitl")
@@ -23,7 +24,7 @@ async def main():
             activities=[execute_action_activity, record_feedback_activity],
             activity_executor=activity_executor,
         )
-        print(f"Worker started, listening on task queue '{TASK_QUEUE}'...")
+        logger.info("Temporal worker started task_queue=%s address=%s", TASK_QUEUE, TEMPORAL_ADDRESS)
         await worker.run()
 
 

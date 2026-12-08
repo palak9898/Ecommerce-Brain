@@ -10,3 +10,4 @@ data/fixtures/*.generated.json
 .DS_Store
 qdrant_storage/
 pg_data/
+logs/

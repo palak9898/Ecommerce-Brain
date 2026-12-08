@@ -161,4 +161,16 @@ flowchart TD
     GRAPH -.trace.-> LANGFUSE[Langfuse]
     TEMPORAL -.trace.-> LANGFUSE
     EVAL[DeepEval Suite] -.tests.-> GRAPH
+```
 
+## Application logs
+
+The API, graph turns, and Temporal activities write application logs to
+`logs/ops-brain.log` under this project directory. The file rotates at 5 MB and
+keeps three backups. Set `OPS_BRAIN_LOG_FILE` to choose another log-file path
+(relative paths are resolved from the project directory), and set
+`OPS_BRAIN_LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`.
+
+Logs include request/turn identifiers, status, duration, routing metadata, and
+exceptions. Full user questions and action parameters are not written to the
+application log.

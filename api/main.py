@@ -1,5 +1,6 @@
 import json
-from fastapi import FastAPI, HTTPException
+from time import perf_counter
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 from typing import Optional
 
@@ -12,7 +13,32 @@ from workflows.client import (
 )
 from data.generators.db_helpers import get_connection
 from pydantic import BaseModel, Field, field_validator
+from observability.logging_config import logger
 app = FastAPI(title="AI E-commerce Operations Brain")
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    started_at = perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception(
+            "HTTP request failed method=%s path=%s",
+            request.method,
+            request.url.path,
+        )
+        raise
+
+    logger.info(
+        "HTTP request completed method=%s path=%s status_code=%d duration_ms=%.2f",
+        request.method,
+        request.url.path,
+        response.status_code,
+        (perf_counter() - started_at) * 1000,
+    )
+    return response
+
 
 class AskRequest(BaseModel):
     thread_id: str = Field(..., min_length=1)
@@ -167,6 +193,7 @@ def ask(req: AskRequest):
         return response
 
     except Exception as e:
+        logger.exception("Ask request failed thread_id=%s", req.thread_id)
         # Save error message to DB so history retains the error state
         error_msg = f"⚠️ **Error during investigation:** {str(e)}"
         cur.execute(
@@ -189,8 +216,15 @@ def history(thread_id: str):
 async def workflows_start(req: StartWorkflowRequest):
     try:
         workflow_id = await start_approval_workflow(req.incident_id, req.proposed_actions, req.synthesis)
+        logger.info(
+            "Approval workflow started workflow_id=%s incident_id=%s action_count=%d",
+            workflow_id,
+            req.incident_id,
+            len(req.proposed_actions),
+        )
         return {"workflow_id": workflow_id}
     except Exception as e:
+        logger.exception("Unable to start approval workflow incident_id=%s", req.incident_id)
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -201,6 +235,7 @@ async def workflows_decide(workflow_id: str, req: DecideRequest):
         await submit_decisions(workflow_id, decisions_int)
         return {"status": "submitted"}
     except Exception as e:
+        logger.exception("Unable to submit workflow decisions workflow_id=%s", workflow_id)
         raise HTTPException(status_code=500, detail=str(e))
 
 

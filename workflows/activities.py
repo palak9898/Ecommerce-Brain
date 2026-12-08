@@ -3,6 +3,7 @@ from tools.access_control import agent_context
 from tools.identities import Agents
 from tools import action_tools
 from observability.langfuse_client import langfuse, observe
+from observability.logging_config import logger
 
 # temporal activity for work with side effect - modifying sql , calling api 
 @activity.defn
@@ -59,7 +60,18 @@ def execute_action_activity(action: dict) -> dict:
     except Exception as e:
         result = {"error": str(e)}
         status = "failed"
+        logger.exception(
+            "Action activity failed incident_id=%s action_type=%s",
+            incident_id,
+            action_type,
+        )
 
+    logger.info(
+        "Action activity completed incident_id=%s action_type=%s status=%s",
+        incident_id,
+        action_type,
+        status,
+    )
     if langfuse is not None:
         try:
             if hasattr(langfuse, "update_current_span"):
@@ -115,6 +127,8 @@ def record_feedback_activity(
             except Exception:
                 pass
 
+        logger.info("Incident feedback recorded incident_id=%s", incident_id)
         return {"incident_id": incident_id, "status": "feedback_recorded"}
     except Exception as e:
+        logger.exception("Unable to record incident feedback incident_id=%s", incident_id)
         return {"incident_id": incident_id, "status": "feedback_error", "error": str(e)}

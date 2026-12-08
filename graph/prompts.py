@@ -22,7 +22,7 @@ Routing guidance (after applying the domain-first rule):
 - Regional, AOV, order volume, product contribution questions -> ONLY ["sales"]
 - Specific stock, inventory, supply questions -> ONLY ["inventory"]
 - Specific campaign, budget, or channel questions -> ONLY ["marketing"]
-- Specific complaint, review, refund questions -> ONLY ["support"]
+- - Customer complaints, issues reported by customers, feedback, reviews, or refund questions -> ONLY ["support"]
 - Memory/history questions ("has this happened before", "what did we do last time") -> ONLY ["memory"]
 - Cross-domain root cause questions ("why did sales drop", "what caused this") -> ["sales","inventory","marketing","support"]
 - Action requests: if a prior diagnosis already exists in this conversation (see context below), you may set agents_to_run to [] and rely on existing findings. If NO prior diagnosis exists yet, set agents_to_run to the full diagnostic set so there is something to act on.

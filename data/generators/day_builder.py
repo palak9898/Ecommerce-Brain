@@ -7,7 +7,6 @@ CATEGORY_SHARE = {
     "Electronics": 0.30, "Fashion": 0.25, "Home": 0.20, "Beauty": 0.15, "Sports": 0.10,
 }
 
-
 def build_orders_for_day(conn, order_date, products, order_count, aov_mean, aov_std,
                           region_weights=None, product_weight_overrides=None, refund_rate=0.02):
     regions = region_weights or {"North": 0.3, "South": 0.3, "East": 0.2, "West": 0.2}
@@ -28,7 +27,7 @@ def build_orders_for_day(conn, order_date, products, order_count, aov_mean, aov_
         chosen = []
         for _ in range(n_items):
             cat = random.choices(list(CATEGORY_SHARE.keys()), weights=list(CATEGORY_SHARE.values()))[0]
-            candidates = by_category[cat]
+            candidates = by_category[cat]   # get all products of a category 
             weights = [max((product_weight_overrides or {}).get(p["sku"], 1.0), 0.0) for p in candidates]
             if sum(weights) == 0:
                 continue

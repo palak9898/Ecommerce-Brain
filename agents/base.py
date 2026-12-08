@@ -22,7 +22,7 @@ def run_tool_calling_loop(
         trace = []
 
         # Build safe config dictionary
-        config = {}
+        config = {}  # something that gets automatically called when when some event occurs
         if callbacks is not None:
             if isinstance(callbacks, str):
                 # If a string was passed by mistake, treat it as a tag, not a callback
